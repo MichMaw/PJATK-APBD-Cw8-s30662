@@ -17,26 +17,17 @@ public class PatientService : IPatientService
 
     public async Task<List<GetPatientDto>> GetPatientsAsync(string? search)
     {
-        var query = _context.Patients
-            .Include(p => p.Admissions)
-                .ThenInclude(a => a.Ward)
-            .Include(p => p.BedAssignments)
-                .ThenInclude(ba => ba.Bed)
-                    .ThenInclude(b => b.BedType)
-            .Include(p => p.BedAssignments)
-                .ThenInclude(ba => ba.Bed)
-                    .ThenInclude(b => b.Room)
-                        .ThenInclude(r => r.Ward)
-            .AsQueryable();
+    var query = _context.Patients.AsQueryable();
 
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            query = query.Where(p =>
-                EF.Functions.Like(p.FirstName, $"%{search}%") ||
-                EF.Functions.Like(p.LastName, $"%{search}%"));
-        }
+    if (!string.IsNullOrWhiteSpace(search))
+    {
+        query = query.Where(p =>
+            EF.Functions.Like(p.FirstName, $"%{search}%") ||
+            EF.Functions.Like(p.LastName, $"%{search}%"));
+    }
 
-        return await query.Select(p => new GetPatientDto
+    return await query
+        .Select(p => new GetPatientDto
         {
             Pesel = p.Pesel,
             FirstName = p.FirstName,
@@ -62,19 +53,23 @@ public class PatientService : IPatientService
                 Id = ba.Id,
                 From = ba.From,
                 To = ba.To,
+
                 Bed = new GetBedDto
                 {
-                    Id = ba.BedId,
+                    Id = ba.Bed.Id,
+
                     BedType = new GetBedTypeDto
                     {
                         Id = ba.Bed.BedType.Id,
                         Name = ba.Bed.BedType.Name,
                         Description = ba.Bed.BedType.Description
                     },
+
                     Room = new GetRoomDto
                     {
                         Id = ba.Bed.Room.Id,
                         HasTv = ba.Bed.Room.HasTv,
+
                         Ward = new GetWardDto
                         {
                             Id = ba.Bed.Room.Ward.Id,
@@ -84,9 +79,9 @@ public class PatientService : IPatientService
                     }
                 }
             }).ToList()
-
-        }).ToListAsync();
-    }
+        })
+        .ToListAsync();
+}
 
     public async Task<object> AssignBedAsync(string pesel, AssignBedDto dto)
     {
